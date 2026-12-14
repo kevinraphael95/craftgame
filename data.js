@@ -16,14 +16,14 @@ const ELEMENTS = {
   // ── LEPTONS (starters) ────────────────────────────────────
   "Électron":       { emoji:"⚡", cat:"lepton",  label:"Électron",      desc:"Charge −1. 0.511 MeV. Stable.", starter:true },
   "Neutrino":       { emoji:"〰️", cat:"lepton",  label:"Neutrino ν",    desc:"Presque sans masse. Traverse tout.", starter:true },
-  "Muon":           { emoji:"μ",  cat:"lepton",  label:"Muon μ",        desc:"Électron lourd. τ = 2.2 μs. Rayons cosmiques." },
+  "Muon":           { emoji:"μ",  cat:"lepton",  label:"Muon μ",        desc:"Électron lourd. τ = 2.2 μs. Rayons cosmiques.", starter:true },
 
   // ── BOSONS (starters) ─────────────────────────────────────
   "Photon":         { emoji:"💡", cat:"boson",   label:"Photon γ",      desc:"Quantum de lumière. Masse nulle.", starter:true },
   "Gluon":          { emoji:"🌀", cat:"boson",   label:"Gluon g",       desc:"Médiateur force forte. 8 types.", starter:true },
-  "Boson W":        { emoji:"W",  cat:"boson",   label:"Boson W±",      desc:"Force faible. Désintégration β." },
-  "Boson Z":        { emoji:"Z",  cat:"boson",   label:"Boson Z⁰",      desc:"Force faible neutre. Découvert 1983." },
-  "Boson Higgs":    { emoji:"H",  cat:"boson",   label:"Boson de Higgs",desc:"Masse des particules. LHC 2012." },
+  "Boson W":        { emoji:"W",  cat:"boson",   label:"Boson W±",      desc:"Force faible. Désintégration β.", starter:true },
+  "Boson Z":        { emoji:"Z",  cat:"boson",   label:"Boson Z⁰",      desc:"Force faible neutre. Découvert 1983.", starter:true },
+  "Boson Higgs":    { emoji:"H",  cat:"boson",   label:"Boson de Higgs",desc:"Masse des particules. LHC 2012.", starter:true },
 
   // ── HADRONS ───────────────────────────────────────────────
   "Proton":         { emoji:"🔵", cat:"hadron",  label:"Proton",        desc:"uud. Charge +1. Stable indéfiniment." },
