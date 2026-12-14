@@ -12,7 +12,6 @@ const ELEMENTS = {
   "Quark Charm":    { emoji:"💜", cat:"quark",   label:"Quark c",       desc:"Découvert en 1974. Révolution de novembre.", starter:true },
   "Quark Bottom":   { emoji:"⚫", cat:"quark",   label:"Quark b",       desc:"Saveur beauté. Charge −1/3.", starter:true },
   "Quark Top":      { emoji:"🟠", cat:"quark",   label:"Quark t",       desc:"Le plus lourd. 173 GeV/c².", starter:true },
-  "Quark Chèvre":   { emoji:"🐐", cat:"quark",   label:"Quark Chèvre",  desc:"Goat des quark QUESTUVAFAIRE",starter:true },
 
   // ── LEPTONS (starters) ────────────────────────────────────
   "Électron":       { emoji:"⚡", cat:"lepton",  label:"Électron",      desc:"Charge −1. 0.511 MeV. Stable.", starter:true },
@@ -47,7 +46,7 @@ const ELEMENTS = {
   "Deutéron":       { emoji:"²H", cat:"nucleus", label:"Deutéron",      desc:"1p+1n. Noyau d'hydrogène lourd." },
   "Triton":         { emoji:"³H", cat:"nucleus", label:"Triton ³H",     desc:"1p+2n. Radioactif β⁻. τ½=12.3 ans." },
   "Noyau He-3":     { emoji:"³He",cat:"nucleus", label:"He-3",          desc:"2p+1n. Isotope rare de l'hélium." },
-  "Noyau He-4":     { emoji:"α",  cat:"nucleus", label:"Particule α",   desc:"2p+2n. Très stable. Émise en radioactivité α." },
+  "Noyau He-4":     { emoji:"α",  cat:"nucleus", label:"He-4",          desc:"2p+2n. Très stable. Émise en radioactivité α." },
   "Noyau Li-6":     { emoji:"⁶Li",cat:"nucleus", label:"Li-6",          desc:"3p+3n. 7.5% du lithium naturel." },
   "Noyau Li-7":     { emoji:"⁷Li",cat:"nucleus", label:"Li-7",          desc:"3p+4n. 92.5% du lithium naturel." },
   "Noyau Be-9":     { emoji:"⁹Be",cat:"nucleus", label:"Be-9",          desc:"4p+5n. Seul béryllium stable." },
