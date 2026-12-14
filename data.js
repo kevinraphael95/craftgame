@@ -12,7 +12,7 @@ const ELEMENTS = {
   "Quark Charm":    { emoji:"💜", cat:"quark",   label:"Quark c",       desc:"Découvert en 1974. Révolution de novembre.", starter:true },
   "Quark Bottom":   { emoji:"⚫", cat:"quark",   label:"Quark b",       desc:"Saveur beauté. Charge −1/3.", starter:true },
   "Quark Top":      { emoji:"🟠", cat:"quark",   label:"Quark t",       desc:"Le plus lourd. 173 GeV/c².", starter:true },
-  "Quark Chèvre":   { emoji:"🐐", cat:"quark",   label:"Quark Chèvre",  desc:"Goat des quark QUESTUVAFAIRE",starter:true},
+  "Quark Chèvre":   { emoji:"🐐", cat:"quark",   label:"Quark Chèvre",  desc:"Goat des quark QUESTUVAFAIRE",starter:true },
 
   // ── LEPTONS (starters) ────────────────────────────────────
   "Électron":       { emoji:"⚡", cat:"lepton",  label:"Électron",      desc:"Charge −1. 0.511 MeV. Stable.", starter:true },
