@@ -324,6 +324,7 @@ const RECIPES_2 = [
   { r:"Boson Higgs", a:"Boson Z",  b:"Boson Z",            eq:"ZZ → H",      info:"Production du Higgs." },
 
   // Chaîne des atomes : Élément + Proton → Élément suivant 
+  { r:"Hydrogène",   a:"Proton",        b:"Électron", eq:"p + e⁻ → H",       info:"Recombinaison. Atome le plus simple." },
   { r:"Hélium",      a:"Hydrogène",     b:"Proton", eq:"H + p → He",       info:"Z=2. Chaîne proton." },
   { r:"Lithium",     a:"Hélium",        b:"Proton", eq:"He + p → Li",      info:"Z=3." },
   { r:"Béryllium",   a:"Lithium",       b:"Proton", eq:"Li + p → Be",      info:"Z=4." },
