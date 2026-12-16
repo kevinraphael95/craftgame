@@ -1,119 +1,58 @@
 /* ==========================================================================
-   CRAFT GAME — craftgame.js  (la logique du jeu)
+   CRAFT GAME — craftgame.js
    ==========================================================================
+   Toute la logique du jeu. Les données sont dans data.js.
 
-   ► C'EST QUOI ?
-   Un jeu de fusion d'éléments (style Little Alchemy / Infinite Craft).
-   On part de particules de base et on les combine pour découvrir de
-   nouveaux éléments :
-   quarks → hadrons → noyaux → atomes → molécules → phases → étoiles → cosmos → vie
-
-   ► LES 4 FICHIERS DU PROJET
-   - index.html    la page (sidebar, zone de jeu, fenêtres, panneau mobile)
-   - style.css     les couleurs, animations, thème clair/sombre, version mobile
-   - data.js       les DONNÉES : éléments + recettes (voir plus bas)
-   - craftgame.js  CE FICHIER : tout ce qui bouge (clics, glisser, fusion, sauvegarde)
+   ► LES 4 FICHIERS
+   index.html   la page (sidebar, zone de jeu, fenêtres, mobile)
+   style.css    couleurs, animations, thèmes, mobile
+   data.js      éléments + recettes
+   craftgame.js CE FICHIER : clics, glisser, fusion, sauvegarde
 
    ► COMMENT JOUER
-   - Clic sur un élément (sidebar)       → pose une carte au milieu de la zone
-   - Glisser un élément (sidebar)        → pose la carte où on lâche
-   - Glisser une carte près d'une autre  → au lâcher, on essaie de les fusionner
-        halo VERT   = une fusion à 2 existe
-        halo BLEU   = une fusion à 3 existe
-        halo ORANGE = aucune réaction connue
-   - Antimatière + matière               → ANNIHILATION (détruit tout dans 200px)
-   - Double-clic sur une carte           → la duplique
-   - Clic droit sur une carte            → la supprime
-   - Glisser une carte sur la sidebar    → la supprime (panneau du bas sur mobile)
-   - Boutons : thème clair/sombre, recettes, reset, vider, sidebar gauche/droite
+   Clic sidebar            → pose une carte au centre
+   Glisser sidebar         → pose une carte où on lâche
+   Glisser une carte       → fusion si halo VERT (2) ou BLEU (3)
+   Halo ORANGE             → aucune réaction
+   Antimatière + matière   → annihilation (détruit tout dans 200 px)
+   Double-clic             → duplique
+   Clic droit              → supprime
+   Glisser vers sidebar    → supprime
+   Boutons                 → thème, recettes, reset, vider, sidebar G/D
 
-   --------------------------------------------------------------------------
-   ► LES DONNÉES (définies dans data.js, utilisées ici)
-   --------------------------------------------------------------------------
+   ► VARIABLES CLÉS
+   discovered   éléments découverts (sidebar)
+   newElements  découverts pas encore cliqués (pastille verte)
+   foundRecipes recettes réussies (fenêtre Recettes, 2 et 3 ingrédients)
+   cards        cartes posées : { id, name, x, y, el }
+   fusionCount  nombre de fusions
+   FUSE_DIST    distance de fusion (80 px)
 
-   1) ELEMENTS — le catalogue de tous les éléments du jeu :
+   ► SAUVEGARDE (localStorage)
+   qc3_disc · qc3_fc · qc3_rec · qc3_theme · qc3_sound
 
-      "Quark Up": { emoji:"🔴", cat:"quark", label:"Quark u", desc:"...", starter:true }
-       └─ la CLÉ ("Quark Up") = nom interne. C'est CE nom qu'on utilise dans
-          les recettes et dans le code (discovered, cards[].name, etc.)
-
-        emoji   : icône affichée sur la carte
-        cat     : catégorie → décide la couleur ET le filtre de la sidebar
-                  (quark, lepton, boson, hadron, nucleus, atom,
-                   molecule, phase, stellar, cosmic)
-        label   : nom AFFICHÉ au joueur (peut différer de la clé)
-        desc    : petite description de l'élément
-        starter : true = disponible dès le début (pas besoin de le découvrir)
-
-   2) RECIPES_2 — les recettes à 2 ingrédients. Chaque recette est un objet :
-
-      { a:"Hydrogène", b:"Oxygène", r:"Eau", eq:"2H₂ + O₂ → 2H₂O", info:"Solvant universel." }
-
-        a    : 1er ingrédient   (nom interne, = une clé de ELEMENTS)
-        b    : 2e ingrédient    (idem)
-        r    : RÉSULTAT         (idem)
-        eq   : l'équation, affichée dans la fenêtre "Nouveau !"
-        info : le texte explicatif, affiché dans la même fenêtre
-
-      L'ordre n'a pas d'importance : a+b marche aussi bien que b+a.
-      On peut mettre deux fois le même ingrédient (a = b).
-
-   3) RECIPES_3 — pareil mais avec 3 ingrédients : { a, b, c, r, eq, info }
-
-   4) ANTIMATTER_PAIRS — les paires qui s'annihilent :
-      { "Positron": "Électron", "Antiproton": "Proton" }
-
-   5) Fonctions fournies par data.js :
-      findRecipe2(a, b)    → la recette trouvée, ou null
-      findRecipe3(a, b, c) → idem à 3
-      isAntiPair(a, b)     → true si ce sont une particule et son antiparticule
-
-   --------------------------------------------------------------------------
-   ► LES VARIABLES IMPORTANTES (en haut du fichier)
-   --------------------------------------------------------------------------
-   discovered   Set des noms d'éléments déjà découverts (affichés en sidebar)
-   newElements  Set des éléments découverts mais pas encore cliqués (pastille verte)
-   foundRecipes Set des recettes réellement RÉUSSIES par le joueur (clé = ingrédients + résultat).
-                C'est ce Set qui alimente la fenêtre "Recettes" (2 ET 3 ingrédients).
-   cards        tableau des cartes posées sur la zone de jeu. Chaque carte :
-                  { id, name, x, y, el }
-                  id   = numéro unique de la carte
-                  name = nom interne de l'élément (clé de ELEMENTS)
-                  x, y = position en pixels dans la zone de jeu
-                  el   = l'élément HTML (div) correspondant
-   fusionCount  nombre total de fusions faites
-   FUSE_DIST    distance (80px) sous laquelle deux cartes sont "proches"
-
-   ► SAUVEGARDE (localStorage du navigateur)
-   qc3_disc    éléments découverts      qc3_fc     nombre de fusions
-   qc3_rec     recettes réussies        qc3_theme   "dark" ou "light"
-   qc3_sound   "on" ou "off" (son)
-
-   --------------------------------------------------------------------------
-   ► ORGANISATION DU FICHIER (dans l'ordre)
-   --------------------------------------------------------------------------
-    1. ÉTAT              variables, init, sauvegarde/chargement, reset, vider
-    2. SIDEBAR           liste des éléments (desktop puis mobile), filtres, recherche
+   ► ORGANISATION DU FICHIER
+    1. ÉTAT              init, sauvegarde, reset, vider
+    2. SIDEBAR           liste, filtres, recherche, mobile
     3. CANVAS            créer / supprimer une carte
-    4. DRAG DES CARTES   déplacer une carte, halos, détection de fusion
-    5. ANNIHILATION      explosion antimatière + effets
-    6. FUSION            doFusion : consomme les cartes, crée le résultat
-    7. DROP              glisser un élément de la sidebar vers la zone (desktop)
-    8. STATS / MODAL / TOAST / PARTICULES   interface et effets
-    9. FOND QUANTIQUE    points ondulants + symboles (ψ, Ω, ħ…) en canvas 2D
-   10. BOOT              démarrage (DOMContentLoaded) : init, thème, mobile
-   11. RESIZER           redimensionner la sidebar à la souris
-   12. RECETTES          fenêtre "recettes découvertes"
-   13. SIDEBAR G/D       déplacer la sidebar à gauche ou à droite
-   14. SON               bruitages générés par code (Web Audio), bouton 🔊/🔇
+    4. DRAG              déplacer, halos, détection de fusion
+    5. ANNIHILATION      explosion antimatière
+    6. FUSION            doFusion
+    7. DROP              glisser sidebar → zone
+    8. INTERFACE         stats, modal, toast, particules
+    9. FOND QUANTIQUE    points ondulants + symboles
+   10. BOOT              démarrage
+   11. RESIZER           redimensionner la sidebar
+   12. RECETTES          fenêtre des recettes réussies
+   13. SIDEBAR G/D       basculer gauche/droite
+   14. SON               bruitages Web Audio
 
    ► À SAVOIR
-   - Priorité à la fusion : annihilation > fusion à 3 > fusion à 2 > échec (secousse).
-   - La fusion ne se lance que si la carte a bougé de plus de 5px.
-   - Mobile = écran ≤ 680px de large (panneau du bas à la place de la sidebar).
-   - Le menu clic droit du navigateur est désactivé (clic droit = supprimer).
-   - Ajouter du contenu = modifier data.js seulement (ELEMENTS + recette).
-     Rien à toucher dans ce fichier.
+   - Priorité : annihilation > fusion à 3 > fusion à 2 > échec.
+   - Fusion seulement si la carte a bougé de plus de 5 px.
+   - Mobile = écran ≤ 680 px (panneau du bas).
+   - Clic droit navigateur désactivé.
+   - Ajouter du contenu = modifier data.js uniquement.
    ========================================================================== */
 
 'use strict'; // mode strict : le navigateur signale plus d'erreurs de code
