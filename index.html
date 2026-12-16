@@ -6,12 +6,14 @@
 <title>CRAFT GAME</title>
 <script>
 // Anti-flash : on lit le thème sauvegardé tout de suite, avant le 1er affichage
-try { if (localStorage.getItem("qc3_theme") === "dark") document.documentElement.classList.add("dark-pre"); } catch(e) {}
+try { if (localStorage.getItem("qc3_theme") === "dark") { document.documentElement.classList.add("dark-pre"); document.documentElement.style.background = "#0e1117"; document.documentElement.style.colorScheme = "dark"; } } catch(e) {}
 </script>
 <link rel="stylesheet" href="style.css">
 <style>
 /* Anti-flash : fond sombre immédiat si le thème sombre est sauvegardé */
-html.dark-pre { background: #0e1117; }
+html.dark-pre, html.dark-pre body { background: #0e1117 !important; }
+/* Pendant le chargement : pas de transition clair→sombre (elle restait bloquée à mi-chemin = gris) */
+html.dark-pre *, html.dark-pre *::before, html.dark-pre *::after { transition: none !important; }
 
 /* Bouton son 🔊/🔇 (même look que les boutons ⇄ et thème) */
 #sound-btn {
@@ -51,6 +53,10 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
         <button id="sound-btn" onclick="toggleSound()" title="Son activé / coupé">🔊</button>
         <button id="side-btn" onclick="toggleSide()" title="Volet gauche/droite">⇄</button>
         <button id="theme-btn">🌙</button>
+        <script>
+        // Icône du thème correcte dès l'affichage (sans attendre craftgame.js)
+        try { if (localStorage.getItem("qc3_theme") === "dark") document.getElementById("theme-btn").textContent = "☀️"; } catch(e) {}
+        </script>
       </div>
     </div>
     <div class="sb-progress"><div id="prog-bar"></div></div>
@@ -158,6 +164,11 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
 <script src="data.js"></script>
 <script src="craftgame.js"></script>
 <script>
+// Fin du chargement : on rend les transitions (le fond reste le même, donc aucun saut visible)
+document.addEventListener('DOMContentLoaded', () => {
+  requestAnimationFrame(() => document.documentElement.classList.remove('dark-pre'));
+});
+
 // Filtres collapsables desktop
 let filtersExpanded = false;
 function toggleFilters() {
