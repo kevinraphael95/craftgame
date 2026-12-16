@@ -4,9 +4,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>CRAFT GAME</title>
+<script>
+// Anti-flash : on lit le thème sauvegardé tout de suite, avant le 1er affichage
+try { if (localStorage.getItem("qc3_theme") === "dark") document.documentElement.classList.add("dark-pre"); } catch(e) {}
+</script>
 <link rel="stylesheet" href="style.css">
+<style>
+/* Anti-flash : fond sombre immédiat si le thème sombre est sauvegardé */
+html.dark-pre { background: #0e1117; }
+
+/* Bouton son 🔊/🔇 (même look que les boutons ⇄ et thème) */
+#sound-btn {
+  background: none;
+  border: 1.5px solid var(--border2);
+  border-radius: 8px;
+  width: 30px; height: 30px;
+  font-size: .95rem;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted);
+  transition: all .14s;
+  margin-right: 4px;
+}
+#sound-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 680px) {
+  #sound-btn { background: rgba(255,255,255,.2); backdrop-filter: blur(8px); border-color: rgba(255,255,255,.3); color: var(--text); }
+  body.dark #sound-btn { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.15); }
+}
+</style>
 </head>
 <body>
+<script>
+try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.add("dark"); } catch(e) {}
+</script>
 <div id="quantum-bg"></div>
 
 <aside id="sidebar">
@@ -18,6 +48,7 @@
         <strong>CRAFT GAME</strong>
       </div>
       <div class="logo-right">
+        <button id="sound-btn" onclick="toggleSound()" title="Son activé / coupé">🔊</button>
         <button id="side-btn" onclick="toggleSide()" title="Volet gauche/droite">⇄</button>
         <button id="theme-btn">🌙</button>
       </div>
