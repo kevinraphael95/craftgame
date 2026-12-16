@@ -73,6 +73,8 @@
    --------------------------------------------------------------------------
    discovered   Set des noms d'éléments déjà découverts (affichés en sidebar)
    newElements  Set des éléments découverts mais pas encore cliqués (pastille verte)
+   foundRecipes Set des recettes réellement RÉUSSIES par le joueur (clé = ingrédients + résultat).
+                C'est ce Set qui alimente la fenêtre "Recettes" (2 ET 3 ingrédients).
    cards        tableau des cartes posées sur la zone de jeu. Chaque carte :
                   { id, name, x, y, el }
                   id   = numéro unique de la carte
@@ -84,7 +86,8 @@
 
    ► SAUVEGARDE (localStorage du navigateur)
    qc3_disc    éléments découverts      qc3_fc     nombre de fusions
-   qc3_theme   "dark" ou "light"      qc3_sound   "on" ou "off" (son)
+   qc3_rec     recettes réussies        qc3_theme   "dark" ou "light"
+   qc3_sound   "on" ou "off" (son)
 
    --------------------------------------------------------------------------
    ► ORGANISATION DU FICHIER (dans l'ordre)
@@ -118,17 +121,25 @@
 // ============================================================
 // 1. ÉTAT — variables globales + init / sauvegarde / reset
 // ============================================================
-let discovered  = new Set();  // éléments découverts (noms internes)
-let newElements = new Set();  // éléments "nouveaux" (pastille verte en sidebar)
-let activeFilt  = "all";      // filtre de catégorie actif (sidebar desktop)
-let fusionCount = 0;          // nombre de fusions faites
-let cards       = [];         // cartes présentes sur la zone de jeu
-let nextCardId  = 0;          // compteur pour donner un id unique aux cartes
+let discovered   = new Set();  // éléments découverts (noms internes)
+let newElements  = new Set();  // éléments "nouveaux" (pastille verte en sidebar)
+let foundRecipes = new Set();  // recettes réussies par le joueur (voir recipeKey)
+let activeFilt   = "all";      // filtre de catégorie actif (sidebar desktop)
+let fusionCount  = 0;          // nombre de fusions faites
+let cards        = [];         // cartes présentes sur la zone de jeu
+let nextCardId   = 0;          // compteur pour donner un id unique aux cartes
+
+// Clé unique d'une recette = ingrédients triés + résultat.
+// (L'ordre des ingrédients n'a pas d'importance, comme dans data.js.)
+function recipeKey(rec) {
+  return [rec.a, rec.b, rec.c].filter(Boolean).sort().join("|||") + "=>" + rec.r;
+}
 
 // Remet le jeu à zéro (en mémoire), puis recharge la sauvegarde
 function init() {
   discovered.clear();
   newElements.clear();
+  foundRecipes.clear();
   fusionCount = 0;
   cards = [];
   nextCardId = 0;
@@ -146,6 +157,7 @@ function saveState() {
   try {
     localStorage.setItem("qc3_disc", JSON.stringify([...discovered]));
     localStorage.setItem("qc3_fc", fusionCount);
+    localStorage.setItem("qc3_rec", JSON.stringify([...foundRecipes]));
   } catch(e) {} // si localStorage est bloqué, on ignore
 }
 
@@ -154,9 +166,11 @@ function loadState() {
   try {
     const s = localStorage.getItem("qc3_disc");
     const f = localStorage.getItem("qc3_fc");
+    const r = localStorage.getItem("qc3_rec");
     // On ne garde que les éléments qui existent encore dans ELEMENTS
     if (s) JSON.parse(s).forEach(n => { if(ELEMENTS[n]) discovered.add(n); });
     if (f) fusionCount = parseInt(f)||0;
+    if (r) JSON.parse(r).forEach(k => foundRecipes.add(k));
     renderSidebar();
     updateStats();
   } catch(e) {}
@@ -167,6 +181,7 @@ function resetGame() {
   if (!confirm("Réinitialiser toute la progression ?")) return;
   localStorage.removeItem("qc3_disc");
   localStorage.removeItem("qc3_fc");
+  localStorage.removeItem("qc3_rec");
   init();
 }
 
@@ -712,7 +727,7 @@ function spawnAnnihilationFX(cx, cy) {
 // 6. FUSION — consomme les cartes et crée le résultat
 // ============================================================
 // involved = les cartes utilisées (2 ou 3)
-// rec      = la recette trouvée ({ a, b, r, eq, info })
+// rec      = la recette trouvée ({ a, b, r, eq, info } ou { a, b, c, r, eq, info })
 function doFusion(involved, rec) {
   // Le résultat apparaît au centre des cartes utilisées
   const mx = involved.reduce((s,c) => s + c.x, 0) / involved.length;
@@ -726,6 +741,7 @@ function doFusion(involved, rec) {
 
   const isNew = !discovered.has(rec.r); // rec.r = le résultat
   discovered.add(rec.r);
+  foundRecipes.add(recipeKey(rec));     // on retient que CETTE recette a été réussie
   fusionCount++;
 
   if (isNew) {
@@ -1027,22 +1043,22 @@ function closeRecipes() {
   setTimeout(() => { m.style.display = "none"; }, 220);
 }
 
-// Liste les recettes à 2 ingrédients déjà accessibles
-// (chaque "rec" = { a, b, r, eq, info } — voir l'en-tête)
+// Liste les recettes (2 ET 3 ingrédients) que le joueur a réellement réussies.
+// (chaque "rec" = { a, b, r, eq, info } ou { a, b, c, r, eq, info } — voir l'en-tête)
 function renderRecipes() {
   const search = (document.getElementById("recipe-search")?.value || "").toLowerCase().trim();
   const list = document.getElementById("recipe-list");
   if (!list) return;
 
-  const found = RECIPES_2.filter(rec => {
-    if (!discovered.has(rec.r)) return false;                       // résultat pas encore découvert → caché
-    if (!discovered.has(rec.a) && !discovered.has(rec.b)) return false; // aucun ingrédient connu → caché
+  // Nom affiché d'un élément (label) ou, à défaut, son nom interne
+  const lbl = n => (ELEMENTS[n]?.label || n);
+
+  const found = [...RECIPES_2, ...RECIPES_3].filter(rec => {
+    if (!foundRecipes.has(recipeKey(rec))) return false; // jamais réussie → cachée
     if (search) {
-      // La recherche porte sur les noms affichés de a, b et r
-      const ra = (ELEMENTS[rec.a]?.label || rec.a).toLowerCase();
-      const rb = (ELEMENTS[rec.b]?.label || rec.b).toLowerCase();
-      const rr = (ELEMENTS[rec.r]?.label || rec.r).toLowerCase();
-      return ra.includes(search) || rb.includes(search) || rr.includes(search);
+      // La recherche porte sur les noms affichés des ingrédients et du résultat
+      const names = [rec.a, rec.b, rec.c, rec.r].filter(Boolean).map(n => lbl(n).toLowerCase());
+      return names.some(n => n.includes(search));
     }
     return true;
   });
@@ -1053,19 +1069,16 @@ function renderRecipes() {
     return;
   }
 
-  // Une ligne par recette : [emoji a] a + [emoji b] b → [emoji r] r
+  // Une ligne par recette : [emoji] a + [emoji] b (+ [emoji] c) → [emoji] r
   found.forEach(rec => {
-    const ea = ELEMENTS[rec.a];
-    const eb = ELEMENTS[rec.b];
-    const er = ELEMENTS[rec.r];
+    const er  = ELEMENTS[rec.r];
+    const ing = [rec.a, rec.b, rec.c].filter(Boolean)
+      .map(n => `<span>${ELEMENTS[n]?.emoji || ""}</span><span>${lbl(n)}</span>`)
+      .join(`<span style="color:var(--muted)">+</span>`);
     const div = document.createElement("div");
     div.className = "recipe-item";
     div.innerHTML = `
-      <span>${ea?.emoji || ""}</span>
-      <span>${ea?.label || rec.a}</span>
-      <span style="color:var(--muted)">+</span>
-      <span>${eb?.emoji || ""}</span>
-      <span>${eb?.label || rec.b}</span>
+      ${ing}
       <span style="color:var(--muted)">→</span>
       <span class="ri-result">${er?.emoji || ""} ${er?.label || rec.r}</span>
     `;
