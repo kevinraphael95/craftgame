@@ -6,16 +6,20 @@
 <title>CRAFT GAME</title>
 <script>
 // Anti-flash : on lit le thème sauvegardé tout de suite, avant le 1er affichage
-try { if (localStorage.getItem("qc3_theme") === "dark") { document.documentElement.classList.add("dark-pre"); document.documentElement.style.background = "#0e1117"; document.documentElement.style.colorScheme = "dark"; } } catch(e) {}
+try {
+  const s = JSON.parse(localStorage.getItem("craftgame-settings")) || {};
+  if (s.theme === "dark") {
+    document.documentElement.classList.add("dark-pre");
+    document.documentElement.style.background = "#0e1117";
+    document.documentElement.style.colorScheme = "dark";
+  }
+} catch(e) {}
 </script>
 <link rel="stylesheet" href="style.css">
 <style>
-/* Anti-flash : fond sombre immédiat si le thème sombre est sauvegardé */
 html.dark-pre, html.dark-pre body { background: #0e1117 !important; }
-/* Pendant le chargement : pas de transition clair→sombre (elle restait bloquée à mi-chemin = gris) */
 html.dark-pre *, html.dark-pre *::before, html.dark-pre *::after { transition: none !important; }
 
-/* Bouton son 🔊/🔇 (même look que les boutons ⇄ et thème) */
 #sound-btn {
   background: none;
   border: 1.5px solid var(--border2);
@@ -37,7 +41,10 @@ html.dark-pre *, html.dark-pre *::before, html.dark-pre *::after { transition: n
 </head>
 <body>
 <script>
-try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.add("dark"); } catch(e) {}
+try {
+  const s = JSON.parse(localStorage.getItem("craftgame-settings")) || {};
+  if (s.theme === "dark") document.body.classList.add("dark");
+} catch(e) {}
 </script>
 <div id="quantum-bg"></div>
 
@@ -46,16 +53,16 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
   <div class="sb-header">
     <div class="logo">
       <span class="logo-icon">⚗️</span>
-      <div>
-        <strong>CRAFT GAME</strong>
-      </div>
+      <div><strong>CRAFT GAME</strong></div>
       <div class="logo-right">
         <button id="sound-btn" onclick="toggleSound()" title="Son activé / coupé">🔊</button>
         <button id="side-btn" onclick="toggleSide()" title="Volet gauche/droite">⇄</button>
         <button id="theme-btn">🌙</button>
         <script>
-        // Icône du thème correcte dès l'affichage (sans attendre craftgame.js)
-        try { if (localStorage.getItem("qc3_theme") === "dark") document.getElementById("theme-btn").textContent = "☀️"; } catch(e) {}
+        try {
+          const s = JSON.parse(localStorage.getItem("craftgame-settings")) || {};
+          if (s.theme === "dark") document.getElementById("theme-btn").textContent = "☀️";
+        } catch(e) {}
         </script>
       </div>
     </div>
@@ -64,7 +71,6 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
       <span>⌕</span>
       <input id="srch" type="text" placeholder="Rechercher..." oninput="renderSidebar()" autocomplete="off">
     </div>
-    <!-- Filtres : une ligne + bouton expand -->
     <div class="sb-filters-wrap">
       <div class="sb-filters" id="sb-filters">
         <button class="filt on" data-f="all"      onclick="setFilt(this)">Tout</button>
@@ -105,7 +111,6 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
   </div>
 </main>
 
-<!-- Modal découverte -->
 <div id="modal" onclick="closeModal()">
   <div id="modal-box" onclick="event.stopPropagation()">
     <div id="modal-new-badge">✦ Nouveau !</div>
@@ -118,7 +123,6 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
   </div>
 </div>
 
-<!-- Modal recettes -->
 <div id="modal-recipes" onclick="closeRecipes()">
   <div id="modal-recipes-box" onclick="event.stopPropagation()">
     <div class="mr-header">
@@ -130,7 +134,6 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
   </div>
 </div>
 
-<!-- Bottom panel mobile -->
 <div id="bottom-panel">
   <div class="bp-toprow">
     <div class="bp-search">
@@ -164,12 +167,10 @@ try { if (localStorage.getItem("qc3_theme") === "dark") document.body.classList.
 <script src="data.js"></script>
 <script src="craftgame.js"></script>
 <script>
-// Fin du chargement : on rend les transitions (le fond reste le même, donc aucun saut visible)
 document.addEventListener('DOMContentLoaded', () => {
   requestAnimationFrame(() => document.documentElement.classList.remove('dark-pre'));
 });
 
-// Filtres collapsables desktop
 let filtersExpanded = false;
 function toggleFilters() {
   filtersExpanded = !filtersExpanded;
@@ -177,11 +178,13 @@ function toggleFilters() {
   document.getElementById('filt-expand-btn').classList.toggle('open', filtersExpanded);
 }
 
-// Theme mobile sync
 document.addEventListener('DOMContentLoaded', () => {
   const mobBtn = document.getElementById('theme-btn-mob');
   if (mobBtn) {
-    try { if (localStorage.getItem('qc3_theme') === 'dark') mobBtn.textContent = '☀️'; } catch(e){}
+    try {
+      const s = JSON.parse(localStorage.getItem('craftgame-settings')) || {};
+      if (s.theme === 'dark') mobBtn.textContent = '☀️';
+    } catch(e){}
     mobBtn.addEventListener('click', () => {
       document.getElementById('theme-btn').click();
       mobBtn.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
