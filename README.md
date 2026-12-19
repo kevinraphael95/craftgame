@@ -2,7 +2,7 @@
 
 **[▶ Jouer](https://kevinraphael95.github.io/craftgame/index.html)**
 
-Un jeu de fusion d'éléments sur le thème de la physique : pars des particules fondamentales (quarks, leptons, bosons) et combine-les pour découvrir des hadrons, noyaux, atomes, molécules, étoiles et structures cosmiques.
+Un jeu de fusion d'éléments sur le thème de la physique : pars des particules fondamentales (quarks, leptons, bosons) et combine-les.
 
 ## Comment jouer
 
