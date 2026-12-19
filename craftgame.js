@@ -413,6 +413,12 @@ function makeDraggable(el, cardId) {
   el.addEventListener("touchstart", ev => { ev.preventDefault(); const t = ev.touches[0]; onStart(t.clientX, t.clientY); }, { passive: false });
   el.addEventListener("touchmove", ev => { ev.preventDefault(); const t = ev.touches[0]; onMove(t.clientX, t.clientY); }, { passive: false });
   el.addEventListener("touchend", ev => { const t = ev.changedTouches[0]; onEnd(t.clientX, t.clientY); });
+  el.addEventListener("touchcancel", () => {
+    if (!dragging) return;
+    dragging = false;
+    el.classList.remove("dragging", "drag-to-delete");
+    clearHighlights();
+  });
 }
 
 function cardDist(a, b) { return Math.sqrt((a.x - b.x)**2 + (a.y - b.y)**2); }
@@ -565,8 +571,8 @@ function initCanvasDrop() {
     const rect = area.getBoundingClientRect();
     const x = ev.clientX - rect.left - 55;
     const y = ev.clientY - rect.top - 18;
-    spawnCard(name, x, y, true);
-    tryFuseNear(cards[cards.length - 1].id);
+    const c = spawnCard(name, x, y, true);
+    tryFuseNear(c.id);
   });
 }
 
@@ -825,7 +831,6 @@ function applySide() {
   }
 }
 function toggleSide() {
-  clearCanvas();
   sideRight = !sideRight;
   applySide();
   writeSettings({ sidebarRight: sideRight });
