@@ -150,6 +150,7 @@ function renderSidebar() {
     chip.className = "el-chip";
     chip.dataset.cat = e.cat;
     chip.dataset.name = name;
+    chip.title = e.desc || "";
     chip.draggable = true;
     chip.innerHTML = `
       <span class="chip-emoji">${e.emoji}</span>
@@ -203,6 +204,7 @@ function renderMobile() {
     chip.className = "el-chip";
     chip.dataset.cat = e.cat;
     chip.dataset.name = name;
+    chip.title = e.desc || "";
     chip.innerHTML = `
       <span class="chip-emoji">${e.emoji}</span>
       <div class="chip-info"><div class="chip-name">${e.label}</div></div>
@@ -288,6 +290,7 @@ function spawnCard(name, x, y, silent) {
   div.dataset.id   = id;
   div.dataset.name = name;
   div.dataset.cat  = e.cat;
+  div.title        = e.desc || "";
   div.style.left   = x + "px";
   div.style.top    = y + "px";
   div.innerHTML = `
