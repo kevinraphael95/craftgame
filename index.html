@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>CRAFT GAME</title>
 <script>
-// Anti-flash : on lit le thème sauvegardé tout de suite, avant le 1er affichage
+// Anti-flash : on lit les réglages sauvegardés tout de suite, avant le 1er affichage
 try {
   const s = JSON.parse(localStorage.getItem("craftgame-settings")) || {};
   if (s.theme === "dark") {
@@ -13,12 +13,24 @@ try {
     document.documentElement.style.background = "#0e1117";
     document.documentElement.style.colorScheme = "dark";
   }
+  // Volet à droite : on le place directement à droite (voir le <style> plus bas)
+  if (s.sidebarRight) document.documentElement.classList.add("side-right-pre");
 } catch(e) {}
 </script>
 <link rel="stylesheet" href="style.css">
 <style>
 html.dark-pre, html.dark-pre body { background: #0e1117 !important; }
 html.dark-pre *, html.dark-pre *::before, html.dark-pre *::after { transition: none !important; }
+
+/* Anti-flash volet à droite (PC uniquement) */
+@media (min-width: 681px) {
+  html.side-right-pre #sidebar {
+    left: auto; right: 0;
+    border-right: none; border-left: 1px solid var(--border);
+  }
+  html.side-right-pre #canvas { left: 0; right: var(--sidebar-w); }
+  html.side-right-pre #sidebar-resizer { left: auto; right: var(--sidebar-w); }
+}
 
 #sound-btn {
   background: none;
