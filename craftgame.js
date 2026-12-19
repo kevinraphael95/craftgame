@@ -765,9 +765,9 @@ resizer.addEventListener("mousedown", ev => {
 document.addEventListener("mousemove", ev => {
   if (!resizerDragging) return;
   const maxW = window.innerWidth * 0.38;
-  const newW = Math.min(Math.max(180, ev.clientX), maxW);
+  const raw  = sideRight ? window.innerWidth - ev.clientX : ev.clientX;
+  const newW = Math.min(Math.max(180, raw), maxW);
   document.documentElement.style.setProperty("--sidebar-w", newW + "px");
-  resizer.style.left = newW + "px";
 });
 document.addEventListener("mouseup", () => {
   resizerDragging = false;
