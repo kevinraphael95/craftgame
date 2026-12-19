@@ -468,39 +468,58 @@ function tryFuseNear(draggedId) {
 // ============================================================
 // 5. ANNIHILATION
 // ============================================================
+// Centre visuel d'une carte (x/y = coin haut-gauche, donc on ajoute la moitié de sa taille)
+function cardCenter(c) {
+  return { x: c.x + c.el.offsetWidth / 2, y: c.y + c.el.offsetHeight / 2 };
+}
+
+const BLAST_RADIUS = 320;
+
 function doAnnihilation(cardA, cardB) {
-  const mx = (cardA.x + cardB.x) / 2;
-  const my = (cardA.y + cardB.y) / 2;
-  const BLAST = 200;
-  const victims = cards.filter(c => Math.sqrt((c.x - mx)**2 + (c.y - my)**2) < BLAST);
+  const ca = cardCenter(cardA), cb = cardCenter(cardB);
+  const mx = (ca.x + cb.x) / 2;
+  const my = (ca.y + cb.y) / 2;
+  const victims = cards.filter(c => {
+    const p = cardCenter(c);
+    return Math.sqrt((p.x - mx)**2 + (p.y - my)**2) < BLAST_RADIUS;
+  });
   victims.forEach(c => c.el.classList.add("annihilating"));
   SFX.annihilate();
-  spawnAnnihilationFX(mx, my);
+  spawnAnnihilationFX(mx, my, BLAST_RADIUS);
   showToast("💥 Annihilation ! Tout est détruit dans la zone.", "bad");
   setTimeout(() => victims.forEach(c => removeCard(c.id)), 500);
 }
 
-function spawnAnnihilationFX(cx, cy) {
+function spawnAnnihilationFX(cx, cy, radius) {
   const area = canvasArea();
   const rect = area.getBoundingClientRect();
   const ax = rect.left + cx, ay = rect.top + cy;
   const wave = document.createElement("div");
   wave.className = "annihilation-wave";
   wave.style.left = ax + "px"; wave.style.top = ay + "px";
+  wave.style.animation = "none";
   document.body.appendChild(wave);
+  // L'onde s'étend exactement jusqu'au rayon de l'explosion
+  wave.animate(
+    [
+      { width: "0px", height: "0px", opacity: 1, borderWidth: "3px" },
+      { width: (radius * 2) + "px", height: (radius * 2) + "px", opacity: 0, borderWidth: "1px" }
+    ],
+    { duration: 700, easing: "ease-out", fill: "forwards" }
+  );
   setTimeout(() => wave.remove(), 800);
   const flash = document.createElement("div");
   flash.className = "annihilation-flash";
   document.body.appendChild(flash);
   setTimeout(() => flash.remove(), 300);
   const cols = ["#ffffff","#a78bfa","#f472b6","#60a5fa","#34d399"];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     const p = document.createElement("div");
     p.className = "part";
-    const a = i / 30 * Math.PI * 2;
-    const d = 80 + Math.random() * 140;
-    const s = 4 + Math.random() * 8;
-    p.style.cssText = `left:${ax}px;top:${ay}px;width:${s}px;height:${s}px;background:${cols[i%cols.length]};--tx:${Math.cos(a)*d}px;--ty:${Math.sin(a)*d}px;animation-duration:${.6+Math.random()*.5}s`;
+    const a = i / 40 * Math.PI * 2;
+    const d = radius * 0.4 + Math.random() * radius * 0.6;
+    const sz = 4 + Math.random() * 8;
+    p.style.cssText = `left:${ax}px;top:${ay}px;width:${sz}px;height:${sz}px;background:${cols[i%cols.length]};--tx:${Math.cos(a)*d}px;--ty:${Math.sin(a)*d}px;animation-duration:${.6+Math.random()*.5}s`;
     document.body.appendChild(p);
     setTimeout(() => p.remove(), 1200);
   }
