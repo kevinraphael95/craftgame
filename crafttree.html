@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Craft Tree — Craft Game</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --panel: #ffffff;
+    --text: #1b1f2a;
+    --muted: #6b7280;
+    --border: #e3e6ee;
+    --accent: #6366f1;
+    --accent-soft: #eef0ff;
+    --starter: #10b981;
+    --starter-soft: #e7fbf3;
+    --line: #c7cbe0;
+    --radius: 12px;
+  }
+  body.dark {
+    --bg: #0e1117;
+    --panel: #161b25;
+    --text: #e6e9f0;
+    --muted: #8b93a7;
+    --border: #252c3a;
+    --accent: #818cf8;
+    --accent-soft: #1c2233;
+    --starter: #34d399;
+    --starter-soft: #12261f;
+    --line: #3a4256;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 1rem; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  header .grow { flex: 1; }
+
+  .search-wrap {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-width: 240px;
+  }
+  .search-wrap input {
+    border: none; background: none; outline: none;
+    color: var(--text); font-size: .85rem; width: 100%;
+  }
+  .search-wrap span { color: var(--muted); }
+
+  button {
+    font-family: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 7px 12px;
+    transition: all .14s;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.08); color: #fff; }
+
+  #legend {
+    display: flex; gap: 14px; align-items: center;
+    font-size: .75rem; color: var(--muted);
+    padding: 8px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .lg { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--line); background: var(--panel); }
+  .dot.starter { background: var(--starter-soft); border-color: var(--starter); }
+  .dot.result { background: var(--accent-soft); border-color: var(--accent); }
+
+  #viewport {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    cursor: grab;
+    background:
+      radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0) 0 0 / 22px 22px;
+  }
+  #viewport.dragging { cursor: grabbing; }
+  #tree {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: .8rem;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06);
+    transition: border-color .15s, box-shadow .15s;
+    user-select: none;
+  }
+  .node .emoji { font-size: 1.05rem; line-height: 1; }
+  .node .name { font-weight: 500; }
+  .node .recipe-toggle {
+    font-size: .62rem;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    margin-left: 2px;
+  }
+  .node.starter {
+    background: var(--starter-soft);
+    border-color: var(--starter);
+  }
+  .node.starter .recipe-toggle { display: none; }
+  .node.result {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .node:hover {
+    border-color: var(--accent);
+    box-shadow: 0 2px 10px rgba(99,102,241,.18);
+  }
+  .node.focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+  svg#edges { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+  svg#edges path {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  svg#edges path.result-edge { stroke: var(--accent); stroke-width: 2; }
+
+  #empty {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; color: var(--muted);
+    text-align: center; padding: 20px;
+  }
+  #empty .big { font-size: 2.4rem; }
+  #empty code {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+
+  #zoom-hint {
+    position: absolute;
+    right: 12px; bottom: 12px;
+    font-size: .7rem; color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    pointer-events: none;
+    opacity: .9;
+  }
+  #reset-view {
+    position: absolute;
+    right: 12px; top: 12px;
+    z-index: 5;
+  }
+
+  /* Autocomplete */
+  .ac-list {
+    position: absolute;
+    top: 100%; left: 0; right: 0;
+    margin-top: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+    z-index: 50;
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  }
+  .ac-list.hidden { display: none; }
+  .ac-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px;
+    font-size: .82rem;
+    cursor: pointer;
+  }
+  .ac-item:hover, .ac-item.active { background: var(--accent-soft); }
+  .ac-item .cat { margin-left: auto; font-size: .68rem; color: var(--muted); }
+
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; }
+    .search-wrap { min-width: 0; flex: 1; }
+    #legend { font-size: .68rem; gap: 10px; padding: 6px 12px; }
+    #zoom-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌳 Craft Tree <span>· arbre de recettes</span></h1>
+  <div class="grow"></div>
+  <div class="search-wrap" style="position:relative">
+    <span>⌕</span>
+    <input id="search" type="text" placeholder="Élément cible… (ex. Eau, ADN, Univers)" autocomplete="off">
+    <div id="ac" class="ac-list hidden"></div>
+  </div>
+  <button id="theme-btn" title="Thème">🌙</button>
+  <a href="index.html"><button>← Jeu</button></a>
+</header>
+
+<div id="legend">
+  <span class="lg"><span class="dot starter"></span> Starter (dispo au début)</span>
+  <span class="lg"><span class="dot result"></span> Élément cible</span>
+  <span class="lg"><span class="dot"></span> Intermédiaire</span>
+  <span class="lg" style="margin-left:auto">Cliquer sur un nœud = le cibler · Molette = zoom · Glisser = déplacer</span>
+</div>
+
+<div id="viewport">
+  <button id="reset-view">⌖ Recentrer</button>
+  <div id="tree">
+    <svg id="edges"></svg>
+  </div>
+  <div id="empty">
+    <div class="big">🌳</div>
+    <div>Choisis un élément cible pour afficher son arbre de fabrication.</div>
+    <div style="font-size:.75rem">Essaie <code>Eau</code>, <code>ADN</code>, <code>Or</code> ou <code>Univers</code>.</div>
+  </div>
+  <div id="zoom-hint">Molette : zoom · Glisser : déplacer</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+'use strict';
+
+// ============================================================
+// 1. INDEX DES RECETTES (par résultat)
+// ============================================================
+const RECIPES_BY_RESULT = new Map();
+
+function addRecipeIndex(rec, depthCount) {
+  if (!RECIPES_BY_RESULT.has(rec.r)) RECIPES_BY_RESULT.set(rec.r, []);
+  RECIPES_BY_RESULT.get(rec.r).push(rec);
+}
+RECIPES_2.forEach(r => addRecipeIndex(r));
+RECIPES_3.forEach(r => addRecipeIndex(r));
+
+// ============================================================
+// 2. CONSTRUCTION DE L'ARBRE
+// ============================================================
+// Un nœud = { name, recipe, children:[nodes], starter:boolean, collapsed:boolean }
+
+const MAX_NODES = 800; // garde-fou anti-explosion
+let nodeCounter = 0;
+
+function isStarter(name) {
+  return !!(ELEMENTS[name] && ELEMENTS[name].starter);
+}
+
+// Trouve la "meilleure" recette pour un élément :
+// - si starter → pas de recette (feuille)
+// - sinon on prend la première recette dont tous les ingrédients
+//   sont connus (présents dans ELEMENTS), avec préférence pour
+//   celle qui a le moins d'ingrédients non-starters.
+function pickRecipe(name) {
+  const list = RECIPES_BY_RESULT.get(name);
+  if (!list || list.length === 0) return null;
+  const valid = list.filter(rec => {
+    const ings = [rec.a, rec.b, rec.c].filter(Boolean);
+    return ings.every(i => ELEMENTS[i]);
+  });
+  if (valid.length === 0) return list[0];
+  valid.sort((x, y) => {
+    const nx = [x.a, x.b, x.c].filter(Boolean).filter(i => !isStarter(i)).length;
+    const ny = [y.a, y.b, y.c].filter(Boolean).filter(i => !isStarter(i)).length;
+    return nx - ny;
+  });
+  return valid[0];
+}
+
+function buildNode(name, ancestors, isRoot) {
+  if (nodeCounter++ > MAX_NODES) {
+    return { name, recipe: null, children: [], starter: isStarter(name), truncated: true };
+  }
+  const starter = isStarter(name);
+  const recipe = starter ? null : pickRecipe(name);
+
+  // Casser les cycles : si un ancêtre est déjà dans le chemin, on s'arrête
+  const inCycle = recipe && ancestors.includes(name);
+  if (!recipe || inCycle) {
+    return { name, recipe: null, children: [], starter, cycle: inCycle };
+  }
+
+  const ings = [recipe.a, recipe.b, recipe.c].filter(Boolean);
+  const nextAncestors = [...ancestors, name];
+  const children = ings.map(i => buildNode(i, nextAncestors, false));
+  return { name, recipe, children, starter: false };
+}
+
+// ============================================================
+// 3. LAYOUT (arbre horizontal, racine à droite)
+// ============================================================
+// Chaque nœud a une "hauteur" = somme des hauteurs de ses enfants,
+// la racine est centrée verticalement.
+
+const NODE_H = 46;   // hauteur d'un nœud + marge verticale
+const NODE_W_GAP = 220; // écart horizontal entre niveaux
+const ROOT_X = 0;
+
+function computeLayout(root) {
+  const positions = new Map(); // node → {x, y}
+  let leafY = 0;
+
+  function layout(node, depth) {
+    const x = ROOT_X - depth * NODE_W_GAP;
+
+    if (!node.children || node.children.length === 0) {
+      const y = leafY;
+      leafY += NODE_H;
+      positions.set(node, { x, y });
+      return { x, y, min: y, max: y };
+    }
+
+    const childLayouts = node.children.map(ch => layout(ch, depth + 1));
+    const min = Math.min(...childLayouts.map(c => c.min));
+    const max = Math.max(...childLayouts.map(c => c.max));
+    const y = (min + max) / 2;
+    positions.set(node, { x, y });
+    return { x, y, min, max };
+  }
+
+  layout(root, 0);
+  return positions;
+}
+
+// ============================================================
+// 4. RENDU SVG + DOM
+// ============================================================
+const treeEl   = document.getElementById('tree');
+const edgesSvg = document.getElementById('edges');
+const viewport = document.getElementById('viewport');
+
+let currentRoot = null;
+let currentPositions = null;
+let nodeEls = new Map(); // node → element
+
+function renderTree(root) {
+  // Nettoyage
+  treeEl.querySelectorAll('.node').forEach(el => el.remove());
+  edgesSvg.innerHTML = '';
+  nodeEls = new Map();
+
+  if (!root) return;
+
+  currentRoot = root;
+  currentPositions = computeLayout(root);
+
+  // Bounding box pour centrer le viewport
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  currentPositions.forEach(p => {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  });
+
+  const treeW = (maxX - minX) + 240;
+  const treeH = (maxY - minY) + 120;
+  treeEl.style.width  = treeW + 'px';
+  treeEl.style.height = treeH + 'px';
+  edgesSvg.setAttribute('width',  treeW);
+  edgesSvg.setAttribute('height', treeH);
+
+  // Décalage pour que tout soit positif
+  const offX = -minX + 120;
+  const offY = -minY + 60;
+
+  // Rendu des nœuds
+  renderNode(root, offX, offY, true);
+
+  // Rendu des arêtes
+  renderEdges(root, offX, offY);
+
+  // Centrer dans le viewport
+  requestAnimationFrame(() => {
+    fitToViewport(treeW, treeH);
+  });
+}
+
+function renderNode(node, offX, offY, isRoot) {
+  const pos = currentPositions.get(node);
+  if (!pos) return;
+
+  const e = ELEMENTS[node.name] || { emoji: '❓', label: node.name, cat: '' };
+  const el = document.createElement('div');
+  el.className = 'node';
+  if (node.starter) el.classList.add('starter');
+  if (isRoot) el.classList.add('result');
+  if (node.cycle) el.classList.add('cycle');
+
+  el.dataset.name = node.name;
+  el.style.left = (pos.x + offX) + 'px';
+  el.style.top  = (pos.y + offY) + 'px';
+  el.style.transform = 'translate(-50%, -50%)';
+
+  const ings = node.recipe
+    ? [node.recipe.a, node.recipe.b, node.recipe.c].filter(Boolean)
+    : [];
+
+  el.innerHTML = `
+    <span class="emoji">${e.emoji}</span>
+    <span class="name">${e.label || node.name}</span>
+    ${node.recipe ? `<span class="recipe-toggle" title="${node.recipe.eq}">${ings.length}→1</span>` : ''}
+  `;
+  el.title = e.desc || node.name;
+
+  // Clic sur un nœud → le prendre comme nouvelle racine
+  el.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (node.name !== currentRoot.name) {
+      const newRoot = buildNode(node.name, [], true);
+      nodeCounter = 0;
+      renderTree(newRoot);
+      document.getElementById('search').value = node.name;
+    }
+  });
+
+  treeEl.appendChild(el);
+  nodeEls.set(node, el);
+
+  node.children.forEach(ch => renderNode(ch, offX, offY, false));
+}
+
+function renderEdges(node, offX, offY) {
+  const pos = currentPositions.get(node);
+  if (!pos || !node.children) return;
+
+  node.children.forEach(ch => {
+    const cpos = currentPositions.get(ch);
+    if (!cpos) return;
+
+    // Arête courbe (cubic bezier) du parent vers l'enfant
+    const x1 = pos.x + offX - 90;  // bord gauche du parent approx
+    const y1 = pos.y + offY;
+    const x2 = cpos.x + offX + 90; // bord droit de l'enfant approx
+    const y2 = cpos.y + offY;
+
+    const mx = (x1 + x2) / 2;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
+    if (node === currentRoot) path.classList.add('result-edge');
+    edgesSvg.appendChild(path);
+
+    renderEdges(ch, offX, offY);
+  });
+}
+
+// ============================================================
+// 5. TRANSFORMATION (pan + zoom)
+// ============================================================
+let scale = 1, tx = 0, ty = 0;
+
+function applyTransform() {
+  treeEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+}
+
+function fitToViewport(treeW, treeH) {
+  const vw = viewport.clientWidth;
+  const vh = viewport.clientHeight;
+  const pad = 40;
+  scale = Math.min((vw - pad) / treeW, (vh - pad) / treeH, 1.4);
+  scale = Math.max(scale, 0.35);
+  tx = (vw - treeW * scale) / 2;
+  ty = (vh - treeH * scale) / 2;
+  applyTransform();
+}
+
+function resetView() {
+  if (!currentRoot) return;
+  const treeW = parseFloat(treeEl.style.width) || 1000;
+  const treeH = parseFloat(treeEl.style.height) || 800;
+  fitToViewport(treeW, treeH);
+}
+
+// Pan (glisser)
+let panning = false, panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
+
+viewport.addEventListener('mousedown', (ev) => {
+  if (ev.target.closest('.node') || ev.target.closest('button')) return;
+  panning = true;
+  viewport.classList.add('dragging');
+  panStartX = ev.clientX; panStartY = ev.clientY;
+  panOriginX = tx; panOriginY = ty;
+});
+
+window.addEventListener('mousemove', (ev) => {
+  if (!panning) return;
+  tx = panOriginX + (ev.clientX - panStartX);
+  ty = panOriginY + (ev.clientY - panStartY);
+  applyTransform();
+});
+
+window.addEventListener('mouseup', () => {
+  panning = false;
+  viewport.classList.remove('dragging');
+});
+
+// Zoom molette
+viewport.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  const rect = viewport.getBoundingClientRect();
+  const cx = ev.clientX - rect.left;
+  const cy = ev.clientY - rect.top;
+
+  const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+  const newScale = Math.min(Math.max(scale * factor, 0.15), 3);
+
+  // Zoom centré sur le curseur
+  tx = cx - (cx - tx) * (newScale / scale);
+  ty = cy - (cy - ty) * (newScale / scale);
+  scale = newScale;
+  applyTransform();
+}, { passive: false });
+
+// Touch (pan + pinch simple)
+let touchPanning = false, touchStartX = 0, touchStartY = 0;
+let touchOriginX = 0, touchOriginY = 0;
+let pinchStartDist = 0, pinchStartScale = 1;
+
+viewport.addEventListener('touchstart', (ev) => {
+  if (ev.target.closest('.node')) return;
+  if (ev.touches.length === 1) {
+    touchPanning = true;
+    touchStartX = ev.touches[0].clientX;
+    touchStartY = ev.touches[0].clientY;
+    touchOriginX = tx; touchOriginY = ty;
+  } else if (ev.touches.length === 2) {
+    touchPanning = false;
+    const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+    const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+    pinchStartDist = Math.hypot(dx, dy);
+    pinchStartScale = scale;
+  }
+}, { passive: true });
+
+viewport.addEventListener('touchmove', (ev) => {
+  if (touchPanning && ev.touches.length === 1) {
+    tx = touchOriginX + (ev.touches[0].clientX - touchStartX);
+    ty = touchOriginY + (ev.touches[0].clientY - touchStartY);
+    applyTransform();
+  } else if (ev.touches.length === 2) {
+    ev.preventDefault();
+    const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+    const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    const factor = dist / (pinchStartDist || 1);
+    const newScale = Math.min(Math.max(pinchStartScale * factor, 0.15), 3);
+    const rect = viewport.getBoundingClientRect();
+    const cx = (ev.touches[0].clientX + ev.touches[1].clientX) / 2 - rect.left;
+    const cy = (ev.touches[0].clientY + ev.touches[1].clientY) / 2 - rect.top;
+    tx = cx - (cx - tx) * (newScale / scale);
+    ty = cy - (cy - ty) * (newScale / scale);
+    scale = newScale;
+    applyTransform();
+  }
+}, { passive: false });
+
+viewport.addEventListener('touchend', () => { touchPanning = false; });
+
+// ============================================================
+// 6. RECHERCHE + AUTOCOMPLETE
+// ============================================================
+const searchInput = document.getElementById('search');
+const acEl = document.getElementById('ac');
+let acIndex = -1;
+
+function getSuggestions(q) {
+  const query = q.toLowerCase().trim();
+  if (!query) return [];
+  const all = Object.keys(ELEMENTS);
+  const starts = [], contains = [];
+  for (const n of all) {
+    const e = ELEMENTS[n];
+    const lbl = (e.label || n).toLowerCase();
+    if (lbl.startsWith(query) || n.toLowerCase().startsWith(query)) starts.push(n);
+    else if (lbl.includes(query) || n.toLowerCase().includes(query)) contains.push(n);
+  }
+  return [...starts, ...contains].slice(0, 12);
+}
+
+function renderAC(list) {
+  acEl.innerHTML = '';
+  acIndex = -1;
+  if (list.length === 0) { acEl.classList.add('hidden'); return; }
+  list.forEach((name, i) => {
+    const e = ELEMENTS[name];
+    const item = document.createElement('div');
+    item.className = 'ac-item';
+    item.innerHTML = `<span>${e.emoji}</span><span>${e.label || name}</span><span class="cat">${e.cat}</span>`;
+    item.addEventListener('mousedown', (ev) => { ev.preventDefault(); selectTarget(name); });
+    acEl.appendChild(item);
+  });
+  acEl.classList.remove('hidden');
+}
+
+function selectTarget(name) {
+  if (!ELEMENTS[name]) return;
+  searchInput.value = name;
+  acEl.classList.add('hidden');
+  nodeCounter = 0;
+  const root = buildNode(name, [], true);
+  document.getElementById('empty').style.display = 'none';
+  renderTree(root);
+}
+
+searchInput.addEventListener('input', () => {
+  const list = getSuggestions(searchInput.value);
+  renderAC(list);
+});
+
+searchInput.addEventListener('keydown', (ev) => {
+  const items = acEl.querySelectorAll('.ac-item');
+  if (items.length === 0) {
+    if (ev.key === 'Enter') selectTarget(searchInput.value);
+    return;
+  }
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    acIndex = (acIndex + 1) % items.length;
+    items.forEach((it, i) => it.classList.toggle('active', i === acIndex));
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    acIndex = (acIndex - 1 + items.length) % items.length;
+    items.forEach((it, i) => it.classList.toggle('active', i === acIndex));
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    const choice = acIndex >= 0 ? items[acIndex] : items[0];
+    if (choice) choice.dispatchEvent(new MouseEvent('mousedown'));
+  } else if (ev.key === 'Escape') {
+    acEl.classList.add('hidden');
+  }
+});
+
+searchInput.addEventListener('blur', () => {
+  setTimeout(() => acEl.classList.add('hidden'), 120);
+});
+
+// ============================================================
+// 7. THÈME
+// ============================================================
+document.getElementById('theme-btn').addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  document.getElementById('theme-btn').textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+});
+
+try {
+  const s = JSON.parse(localStorage.getItem('craftgame-settings')) || {};
+  if (s.theme === 'dark') {
+    document.body.classList.add('dark');
+    document.getElementById('theme-btn').textContent = '☀️';
+  }
+} catch(e) {}
+
+// ============================================================
+// 8. BOUTON RECENTRER
+// ============================================================
+document.getElementById('reset-view').addEventListener('click', resetView);
+
+// ============================================================
+// 9. BOOT — si l'URL contient ?e=Nom, on l'ouvre directement
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(location.search);
+  const target = params.get('e');
+  if (target && ELEMENTS[target]) {
+    selectTarget(target);
+  }
+});
+</script>
+</body>
+</html>
