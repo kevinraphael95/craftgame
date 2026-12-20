@@ -1,15 +1,23 @@
 /* ==========================================================================
-   CRAFT GAME — craftgame.js
+   CRAFT GAME — craftgame.js  (v2, fichier unique)
    ==========================================================================
-   Toute la logique du jeu. Les données sont dans data.js.
+   Toute la logique du jeu. Les données sont dans data.js (v2).
 
-   ► SAUVEGARDE (localStorage) — 4 clés claires
+   ► SAUVEGARDE (localStorage) — 4 clés
    craftgame-elements   éléments découverts
    craftgame-recipes    recettes réussies
    craftgame-merges     nombre de fusions
-   craftgame-settings   { theme, sound, sidebarRight }
+   craftgame-settings   { theme, sound, sidebarRight, dataVersion }
 
-   Migration automatique depuis les anciennes clés qc3_* au 1er lancement.
+   ► NOVEAUTÉS v2
+   • cartes « Conditions » (Chaleur, Froid, Temps…) jamais consommées
+   • recettes à plusieurs résultats (n → p + e⁻ + ν̄)
+   • annihilation = 2 photons (plus d'explosion qui détruit tout)
+   • quark + antiquark = méson si une recette existe
+   • messages d'échec explicatifs (explainFail, dans data.js)
+   • sauvegarde remise à zéro quand DATA_VERSION (data.js) change
+   • fond quantique optimisé (1 seul fill, 30 fps, pause onglet caché)
+   • le filtre « Conditions » et son style sont ajoutés ici (section 10)
    ========================================================================== */
 
 'use strict';
@@ -33,8 +41,9 @@ const K = {
   settings : "craftgame-settings"
 };
 
+// Clé d'une recette (le résultat peut être un nom ou un tableau)
 function recipeKey(rec) {
-  return [rec.a, rec.b, rec.c].filter(Boolean).sort().join("|||") + "=>" + rec.r;
+  return [rec.a, rec.b, rec.c].filter(Boolean).sort().join("|||") + "=>" + [].concat(rec.r).join("+");
 }
 
 // --- Helpers de sauvegarde ---
@@ -52,7 +61,7 @@ function writeSettings(patch) {
 // --- Migration qc3_* → craftgame-* (une seule fois) ---
 function migrateOldKeys() {
   try {
-    if (localStorage.getItem(K.elements) !== null) return; // déjà migré
+    if (localStorage.getItem(K.elements) !== null) return;
     const oldDisc = localStorage.getItem("qc3_disc");
     const oldFc   = localStorage.getItem("qc3_fc");
     const oldRec  = localStorage.getItem("qc3_rec");
@@ -65,14 +74,24 @@ function migrateOldKeys() {
     if (oldTh  !== null) st.theme = oldTh;
     if (oldSnd !== null) st.sound = oldSnd;
     if (Object.keys(st).length) writeSettings(st);
-    // Nettoyage des anciennes clés
     ["qc3_disc","qc3_fc","qc3_rec","qc3_theme","qc3_sound"].forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+
+// Remet la progression à zéro si data.js a changé de version
+function checkDataVersion() {
+  try {
+    if (readSettings().dataVersion !== DATA_VERSION) {
+      [K.elements, K.recipes, K.merges].forEach(k => localStorage.removeItem(k));
+      writeSettings({ dataVersion: DATA_VERSION });
+    }
   } catch (e) {}
 }
 
 // Remet le jeu à zéro (en mémoire), puis recharge la sauvegarde
 function init() {
   migrateOldKeys();
+  checkDataVersion();
   discovered.clear();
   newElements.clear();
   foundRecipes.clear();
@@ -87,7 +106,6 @@ function init() {
   loadState();
 }
 
-// Sauvegarde la progression
 function saveState() {
   try {
     localStorage.setItem(K.elements, JSON.stringify([...discovered]));
@@ -96,7 +114,6 @@ function saveState() {
   } catch (e) {}
 }
 
-// Recharge la progression sauvegardée
 function loadState() {
   try {
     const s = localStorage.getItem(K.elements);
@@ -129,7 +146,7 @@ function clearCanvas() {
 // ============================================================
 // 2. SIDEBAR
 // ============================================================
-const CAT_ORDER = ["quark","lepton","boson","hadron","nucleus","atom","molecule","phase","stellar","cosmic"];
+const CAT_ORDER = ["condition","quark","lepton","boson","hadron","nucleus","atom","molecule","phase","stellar","cosmic"];
 
 function renderSidebar() {
   const search = document.getElementById("srch").value.toLowerCase().trim();
@@ -439,13 +456,19 @@ function highlightNear(draggedId, nx, ny) {
 
 function clearHighlights() { cards.forEach(c => c.el.classList.remove("near", "near-3", "near-fail")); }
 
+// Essai de fusion quand on lâche une carte près d'autres
 function tryFuseNear(draggedId) {
   const dragged = cards.find(c => c.id === draggedId);
   if (!dragged) return;
   const near = cards.filter(c => c.id !== draggedId && cardDist(dragged, c) < FUSE_DIST);
   if (near.length === 0) { SFX.drop(); return; }
+
+  // Particule + antiparticule → annihilation, sauf si une recette existe
+  // (ex. quark + antiquark de même saveur = méson)
   for (const nb of near) {
-    if (isAntiPair(dragged.name, nb.name)) { doAnnihilation(dragged, nb); return; }
+    if (isAntiPair(dragged.name, nb.name) && !findRecipe2(dragged.name, nb.name)) {
+      doAnnihilation(dragged, nb); return;
+    }
   }
   if (near.length >= 2) {
     for (let i = 0; i < near.length; i++) {
@@ -462,32 +485,35 @@ function tryFuseNear(draggedId) {
   dragged.el.classList.add("shake");
   setTimeout(() => dragged.el.classList.remove("shake"), 400);
   SFX.fail();
-  showToast("Pas de réaction connue…", "bad");
+  showToast(explainFail([dragged.name, ...near.map(n => n.name)]), "bad");
 }
 
 // ============================================================
-// 5. ANNIHILATION
+// 5. ANNIHILATION : particule + antiparticule → 2 photons
 // ============================================================
-// Centre visuel d'une carte (x/y = coin haut-gauche, donc on ajoute la moitié de sa taille)
+// Centre visuel d'une carte (x/y = coin haut-gauche)
 function cardCenter(c) {
   return { x: c.x + c.el.offsetWidth / 2, y: c.y + c.el.offsetHeight / 2 };
 }
 
-const BLAST_RADIUS = 320;
+const FX_RADIUS = 140;
 
 function doAnnihilation(cardA, cardB) {
   const ca = cardCenter(cardA), cb = cardCenter(cardB);
   const mx = (ca.x + cb.x) / 2;
   const my = (ca.y + cb.y) / 2;
-  const victims = cards.filter(c => {
-    const p = cardCenter(c);
-    return Math.sqrt((p.x - mx)**2 + (p.y - my)**2) < BLAST_RADIUS;
-  });
-  victims.forEach(c => c.el.classList.add("annihilating"));
+  cardA.el.classList.add("annihilating");
+  cardB.el.classList.add("annihilating");
   SFX.annihilate();
-  spawnAnnihilationFX(mx, my, BLAST_RADIUS);
-  showToast("💥 Annihilation ! Tout est détruit dans la zone.", "bad");
-  setTimeout(() => victims.forEach(c => removeCard(c.id)), 500);
+  spawnAnnihilationFX(mx, my, FX_RADIUS);
+  showToast("💥 Annihilation : γ + γ", "good");
+  setTimeout(() => {
+    removeCard(cardA.id);
+    removeCard(cardB.id);
+    spawnCard("Photon", mx - 90, my - 20, true);
+    spawnCard("Photon", mx + 10, my - 20, true);
+    spawnParticles(mx, my);
+  }, 450);
 }
 
 function spawnAnnihilationFX(cx, cy, radius) {
@@ -499,7 +525,6 @@ function spawnAnnihilationFX(cx, cy, radius) {
   wave.style.left = ax + "px"; wave.style.top = ay + "px";
   wave.style.animation = "none";
   document.body.appendChild(wave);
-  // L'onde s'étend exactement jusqu'au rayon de l'explosion
   wave.animate(
     [
       { width: "0px", height: "0px", opacity: 1, borderWidth: "3px" },
@@ -526,35 +551,38 @@ function spawnAnnihilationFX(cx, cy, radius) {
 }
 
 // ============================================================
-// 6. FUSION
+// 6. FUSION : conditions conservées + plusieurs résultats
 // ============================================================
 function doFusion(involved, rec) {
+  const results = [].concat(rec.r);
+  const isCond  = c => ELEMENTS[c.name].cat === "condition";
   const mx = involved.reduce((s,c) => s + c.x, 0) / involved.length;
   const my = involved.reduce((s,c) => s + c.y, 0) / involved.length;
-  involved.forEach(c => {
+
+  // Les cartes « condition » ne sont jamais consommées
+  involved.filter(c => !isCond(c)).forEach(c => {
     c.el.classList.add("fusing");
     setTimeout(() => removeCard(c.id), 300);
   });
-  const isNew = !discovered.has(rec.r);
-  discovered.add(rec.r);
+
+  const fresh = results.filter((n, i) => !discovered.has(n) && results.indexOf(n) === i);
+  results.forEach(n => discovered.add(n));
+  fresh.forEach(n => newElements.add(n));
   foundRecipes.add(recipeKey(rec));
   fusionCount++;
-  if (isNew) {
-    newElements.add(rec.r);
-    setTimeout(() => {
-      SFX.merge(); SFX.discover();
-      showModal(rec.r, rec);
-      spawnCard(rec.r, mx, my, true);
-      spawnParticles(mx, my);
-    }, 320);
-  } else {
-    setTimeout(() => {
-      spawnCard(rec.r, mx, my, true);
-      spawnParticles(mx, my);
-      SFX.merge();
-      showToast("Déjà découvert : " + ELEMENTS[rec.r].label, "good");
-    }, 320);
-  }
+
+  setTimeout(() => {
+    const rad = results.length > 1 ? 40 + results.length * 8 : 0;
+    results.forEach((n, i) => {
+      const a = (i / results.length) * Math.PI * 2;
+      spawnCard(n, mx + Math.cos(a) * rad, my + Math.sin(a) * rad, true);
+    });
+    spawnParticles(mx, my);
+    SFX.merge();
+    if (fresh.length) { SFX.discover(); showModal(fresh[0], rec, fresh.length - 1); }
+    else showToast("Déjà découvert : " + results.map(n => ELEMENTS[n].label).join(" + "), "good");
+  }, 320);
+
   renderSidebar();
   updateStats();
   saveState();
@@ -606,13 +634,15 @@ function updateStats() {
   document.getElementById("prog-bar").style.width = (discovered.size / total * 100) + "%";
 }
 
-function showModal(name, rec) {
+// « extra » = nombre d'autres éléments découverts par la même recette
+function showModal(name, rec, extra) {
   const e = ELEMENTS[name];
   document.getElementById("m-emoji").textContent = e.emoji;
   document.getElementById("m-name").textContent  = e.label;
   document.getElementById("m-cat").textContent   = name + " · " + e.cat;
   document.getElementById("m-eq").textContent    = rec.eq;
-  document.getElementById("m-desc").textContent  = rec.info;
+  document.getElementById("m-desc").textContent  =
+    rec.info + (extra > 0 ? "  (+" + extra + " autre" + (extra > 1 ? "s" : "") + " découverte" + (extra > 1 ? "s" : "") + ")" : "");
   const m = document.getElementById("modal");
   m.style.display = "flex";
   requestAnimationFrame(() => m.classList.add("show"));
@@ -648,7 +678,7 @@ function spawnParticles(cx, cy) {
 }
 
 // ============================================================
-// 9. FOND QUANTIQUE
+// 9. FOND QUANTIQUE (optimisé)
 // ============================================================
 const QP_SYMBOLS = ["ψ","φ","Ω","∇","∂","ħ","∞","⊗","⊕","Λ","γ","β","α","π","ν","μ","τ","σ","ρ","δ","ε","ζ","η","θ","κ","λ","ξ","χ"];
 
@@ -656,9 +686,8 @@ function initQuantumBg() {
   const bg = document.getElementById("quantum-bg");
   if (!bg) return;
 
-  // Respecte "réduire les animations" : on ne lance rien
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) return;
+  // Respecte « réduire les animations »
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   const mobile = window.innerWidth <= 680;
   const canvas = document.createElement("canvas");
@@ -671,12 +700,11 @@ function initQuantumBg() {
   const FRAME_MS = 1000 / 30;           // 30 fps max
   let W, H, t = 0, last = 0, running = true;
 
-  // Thème mis en cache (plus d'appel dans la boucle)
+  // Thème mis en cache
   let dark = document.body.classList.contains("dark");
   new MutationObserver(() => { dark = document.body.classList.contains("dark"); })
     .observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
-  // Resize avec debounce
   function resize() { W = canvas.width = bg.offsetWidth; H = canvas.height = bg.offsetHeight; }
   let rt;
   window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
@@ -685,7 +713,7 @@ function initQuantumBg() {
   function draw(now) {
     if (!running) return;
     requestAnimationFrame(draw);
-    if (now - last < FRAME_MS) return;   // limite les fps
+    if (now - last < FRAME_MS) return;
     last = now;
 
     ctx.clearRect(0, 0, W, H);
@@ -693,7 +721,7 @@ function initQuantumBg() {
     const size = dark ? 2.8 : 2.2;
     const cw = W / COLS, ch = H / ROWS;
 
-    ctx.beginPath();                      // UN seul chemin pour tous les points
+    ctx.beginPath();                      // un seul chemin, un seul fill
     for (let r = 0; r <= ROWS; r++) {
       for (let c = 0; c <= COLS; c++) {
         const wave = Math.sin(c * FREQ + r * FREQ * 0.7 + t) * AMP
@@ -702,8 +730,8 @@ function initQuantumBg() {
         ctx.rect(c * cw + wave, r * ch + wave * 0.55, size, size);
       }
     }
-    ctx.fill();                           // UN seul fill
-    t += SPEED * 2;                       // compense le passage à 30 fps
+    ctx.fill();
+    t += SPEED * 2;                       // compense les 30 fps
   }
   requestAnimationFrame(draw);
 
@@ -713,7 +741,7 @@ function initQuantumBg() {
     else if (!running) { running = true; requestAnimationFrame(draw); }
   });
 
-  // Symboles flottants : moins fréquents, et plafonnés
+  // Symboles flottants : moins fréquents et plafonnés
   const MAX_SYM = mobile ? 6 : 14;
   setInterval(() => {
     if (document.hidden || bg.querySelectorAll(".qfluc").length >= MAX_SYM) return;
@@ -732,7 +760,34 @@ function initQuantumBg() {
 // ============================================================
 // 10. BOOT
 // ============================================================
+// Style + filtre « Conditions » + ligne d'aide (évite de toucher index.html / style.css)
+function setupConditionsUI() {
+  const st = document.createElement("style");
+  st.textContent = `
+    :root { --c-condition:#fce7f3; --cb-condition:#ec4899; }
+    body.dark { --c-condition:rgba(236,72,153,.16); }
+    .el-chip[data-cat=condition]     { background:var(--c-condition); border-color:var(--cb-condition); border-style:dashed; }
+    .canvas-card[data-cat=condition] { border-left:2.5px dashed var(--cb-condition); }
+  `;
+  document.head.appendChild(st);
+
+  document.querySelectorAll('.filt[data-f="all"]').forEach(btn => {
+    const b = btn.cloneNode(false);        // garde le onclick d'origine
+    b.classList.remove("on");
+    b.dataset.f = "condition";
+    b.textContent = "Conditions";
+    btn.insertAdjacentElement("afterend", b);
+  });
+
+  const hint = document.querySelector("#canvas-hint p");
+  if (hint) hint.innerHTML = hint.innerHTML.replace(
+    "Double-clic pour dupliquer<br>",
+    "Double-clic pour dupliquer<br>Les conditions (🔥 ❄️ ⏳) ne sont jamais consommées<br>"
+  );
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  setupConditionsUI();
   init();
   initCanvasDrop();
   initQuantumBg();
@@ -805,7 +860,7 @@ document.addEventListener("mouseup", () => {
 });
 
 // ============================================================
-// 12. RECETTES
+// 12. RECETTES (résultats multiples)
 // ============================================================
 function openRecipes() {
   renderRecipes();
@@ -825,11 +880,9 @@ function renderRecipes() {
   const lbl = n => (ELEMENTS[n]?.label || n);
   const found = [...RECIPES_2, ...RECIPES_3].filter(rec => {
     if (!foundRecipes.has(recipeKey(rec))) return false;
-    if (search) {
-      const names = [rec.a, rec.b, rec.c, rec.r].filter(Boolean).map(n => lbl(n).toLowerCase());
-      return names.some(n => n.includes(search));
-    }
-    return true;
+    if (!search) return true;
+    return [rec.a, rec.b, rec.c, ...[].concat(rec.r)].filter(Boolean)
+      .some(n => lbl(n).toLowerCase().includes(search));
   });
   list.innerHTML = "";
   if (found.length === 0) {
@@ -837,17 +890,13 @@ function renderRecipes() {
     return;
   }
   found.forEach(rec => {
-    const er  = ELEMENTS[rec.r];
     const ing = [rec.a, rec.b, rec.c].filter(Boolean)
       .map(n => `<span>${ELEMENTS[n]?.emoji || ""}</span><span>${lbl(n)}</span>`)
       .join(`<span style="color:var(--muted)">+</span>`);
+    const res = [].concat(rec.r).map(n => (ELEMENTS[n]?.emoji || "") + " " + lbl(n)).join(" + ");
     const div = document.createElement("div");
     div.className = "recipe-item";
-    div.innerHTML = `
-      ${ing}
-      <span style="color:var(--muted)">→</span>
-      <span class="ri-result">${er?.emoji || ""} ${er?.label || rec.r}</span>
-    `;
+    div.innerHTML = `${ing}<span style="color:var(--muted)">→</span><span class="ri-result">${res}</span>`;
     list.appendChild(div);
   });
 }
