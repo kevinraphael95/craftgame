@@ -111,30 +111,31 @@
     will-change: transform;
   }
 
+  /* === NŒUDS COMPACTS === */
   .node {
     position: absolute;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 5px;
+    padding: 4px 7px;
     background: var(--panel);
     border: 1.5px solid var(--border);
-    border-radius: 10px;
-    font-size: .8rem;
+    border-radius: 7px;
+    font-size: .7rem;
     white-space: nowrap;
     box-shadow: 0 1px 2px rgba(0,0,0,.06);
     transition: border-color .15s, box-shadow .15s;
     user-select: none;
   }
-  .node .emoji { font-size: 1.05rem; line-height: 1; }
+  .node .emoji { font-size: .9rem; line-height: 1; }
   .node .name { font-weight: 500; }
   .node .recipe-toggle {
-    font-size: .62rem;
-    padding: 1px 6px;
-    border-radius: 6px;
+    font-size: .55rem;
+    padding: 0 4px;
+    border-radius: 5px;
     background: var(--accent-soft);
     color: var(--accent);
-    margin-left: 2px;
+    margin-left: 1px;
   }
   .node.starter {
     background: var(--starter-soft);
@@ -156,10 +157,10 @@
   svg#edges path {
     fill: none;
     stroke: var(--line);
-    stroke-width: 1.6;
+    stroke-width: 1.4;
     stroke-linecap: round;
   }
-  svg#edges path.result-edge { stroke: var(--accent); stroke-width: 2; }
+  svg#edges path.result-edge { stroke: var(--accent); stroke-width: 1.8; }
 
   #empty {
     position: absolute; inset: 0;
@@ -267,30 +268,23 @@
 // ============================================================
 const RECIPES_BY_RESULT = new Map();
 
-function addRecipeIndex(rec, depthCount) {
+function addRecipeIndex(rec) {
   if (!RECIPES_BY_RESULT.has(rec.r)) RECIPES_BY_RESULT.set(rec.r, []);
   RECIPES_BY_RESULT.get(rec.r).push(rec);
 }
-RECIPES_2.forEach(r => addRecipeIndex(r));
-RECIPES_3.forEach(r => addRecipeIndex(r));
+RECIPES_2.forEach(addRecipeIndex);
+RECIPES_3.forEach(addRecipeIndex);
 
 // ============================================================
 // 2. CONSTRUCTION DE L'ARBRE
 // ============================================================
-// Un nœud = { name, recipe, children:[nodes], starter:boolean, collapsed:boolean }
-
-const MAX_NODES = 800; // garde-fou anti-explosion
+const MAX_NODES = 800;
 let nodeCounter = 0;
 
 function isStarter(name) {
   return !!(ELEMENTS[name] && ELEMENTS[name].starter);
 }
 
-// Trouve la "meilleure" recette pour un élément :
-// - si starter → pas de recette (feuille)
-// - sinon on prend la première recette dont tous les ingrédients
-//   sont connus (présents dans ELEMENTS), avec préférence pour
-//   celle qui a le moins d'ingrédients non-starters.
 function pickRecipe(name) {
   const list = RECIPES_BY_RESULT.get(name);
   if (!list || list.length === 0) return null;
@@ -307,14 +301,13 @@ function pickRecipe(name) {
   return valid[0];
 }
 
-function buildNode(name, ancestors, isRoot) {
+function buildNode(name, ancestors) {
   if (nodeCounter++ > MAX_NODES) {
     return { name, recipe: null, children: [], starter: isStarter(name), truncated: true };
   }
   const starter = isStarter(name);
   const recipe = starter ? null : pickRecipe(name);
 
-  // Casser les cycles : si un ancêtre est déjà dans le chemin, on s'arrête
   const inCycle = recipe && ancestors.includes(name);
   if (!recipe || inCycle) {
     return { name, recipe: null, children: [], starter, cycle: inCycle };
@@ -322,22 +315,19 @@ function buildNode(name, ancestors, isRoot) {
 
   const ings = [recipe.a, recipe.b, recipe.c].filter(Boolean);
   const nextAncestors = [...ancestors, name];
-  const children = ings.map(i => buildNode(i, nextAncestors, false));
+  const children = ings.map(i => buildNode(i, nextAncestors));
   return { name, recipe, children, starter: false };
 }
 
 // ============================================================
-// 3. LAYOUT (arbre horizontal, racine à droite)
+// 3. LAYOUT COMPACT (arbre horizontal, racine à droite)
 // ============================================================
-// Chaque nœud a une "hauteur" = somme des hauteurs de ses enfants,
-// la racine est centrée verticalement.
-
-const NODE_H = 46;   // hauteur d'un nœud + marge verticale
-const NODE_W_GAP = 220; // écart horizontal entre niveaux
+const NODE_H = 30;       // hauteur d'un nœud + marge verticale
+const NODE_W_GAP = 140;  // écart horizontal entre niveaux
 const ROOT_X = 0;
 
 function computeLayout(root) {
-  const positions = new Map(); // node → {x, y}
+  const positions = new Map();
   let leafY = 0;
 
   function layout(node, depth) {
@@ -371,10 +361,9 @@ const viewport = document.getElementById('viewport');
 
 let currentRoot = null;
 let currentPositions = null;
-let nodeEls = new Map(); // node → element
+let nodeEls = new Map();
 
 function renderTree(root) {
-  // Nettoyage
   treeEl.querySelectorAll('.node').forEach(el => el.remove());
   edgesSvg.innerHTML = '';
   nodeEls = new Map();
@@ -384,31 +373,26 @@ function renderTree(root) {
   currentRoot = root;
   currentPositions = computeLayout(root);
 
-  // Bounding box pour centrer le viewport
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   currentPositions.forEach(p => {
     minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
     minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
   });
 
-  const treeW = (maxX - minX) + 240;
-  const treeH = (maxY - minY) + 120;
+  // === PADDINGS COMPACTS ===
+  const treeW = (maxX - minX) + 140;
+  const treeH = (maxY - minY) + 70;
   treeEl.style.width  = treeW + 'px';
   treeEl.style.height = treeH + 'px';
   edgesSvg.setAttribute('width',  treeW);
   edgesSvg.setAttribute('height', treeH);
 
-  // Décalage pour que tout soit positif
-  const offX = -minX + 120;
-  const offY = -minY + 60;
+  const offX = -minX + 70;
+  const offY = -minY + 35;
 
-  // Rendu des nœuds
   renderNode(root, offX, offY, true);
-
-  // Rendu des arêtes
   renderEdges(root, offX, offY);
 
-  // Centrer dans le viewport
   requestAnimationFrame(() => {
     fitToViewport(treeW, treeH);
   });
@@ -441,13 +425,11 @@ function renderNode(node, offX, offY, isRoot) {
   `;
   el.title = e.desc || node.name;
 
-  // Clic sur un nœud → le prendre comme nouvelle racine
   el.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (node.name !== currentRoot.name) {
-      const newRoot = buildNode(node.name, [], true);
       nodeCounter = 0;
-      renderTree(newRoot);
+      renderTree(buildNode(node.name, []));
       document.getElementById('search').value = node.name;
     }
   });
@@ -466,10 +448,10 @@ function renderEdges(node, offX, offY) {
     const cpos = currentPositions.get(ch);
     if (!cpos) return;
 
-    // Arête courbe (cubic bezier) du parent vers l'enfant
-    const x1 = pos.x + offX - 90;  // bord gauche du parent approx
+    // === DEMI-LARGEUR COMPACTE : 55 ===
+    const x1 = pos.x + offX - 55;
     const y1 = pos.y + offY;
-    const x2 = cpos.x + offX + 90; // bord droit de l'enfant approx
+    const x2 = cpos.x + offX + 55;
     const y2 = cpos.y + offY;
 
     const mx = (x1 + x2) / 2;
@@ -509,7 +491,6 @@ function resetView() {
   fitToViewport(treeW, treeH);
 }
 
-// Pan (glisser)
 let panning = false, panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
 
 viewport.addEventListener('mousedown', (ev) => {
@@ -532,7 +513,6 @@ window.addEventListener('mouseup', () => {
   viewport.classList.remove('dragging');
 });
 
-// Zoom molette
 viewport.addEventListener('wheel', (ev) => {
   ev.preventDefault();
   const rect = viewport.getBoundingClientRect();
@@ -542,14 +522,12 @@ viewport.addEventListener('wheel', (ev) => {
   const factor = ev.deltaY < 0 ? 1.12 : 0.89;
   const newScale = Math.min(Math.max(scale * factor, 0.15), 3);
 
-  // Zoom centré sur le curseur
   tx = cx - (cx - tx) * (newScale / scale);
   ty = cy - (cy - ty) * (newScale / scale);
   scale = newScale;
   applyTransform();
 }, { passive: false });
 
-// Touch (pan + pinch simple)
 let touchPanning = false, touchStartX = 0, touchStartY = 0;
 let touchOriginX = 0, touchOriginY = 0;
 let pinchStartDist = 0, pinchStartScale = 1;
@@ -619,7 +597,7 @@ function renderAC(list) {
   acEl.innerHTML = '';
   acIndex = -1;
   if (list.length === 0) { acEl.classList.add('hidden'); return; }
-  list.forEach((name, i) => {
+  list.forEach((name) => {
     const e = ELEMENTS[name];
     const item = document.createElement('div');
     item.className = 'ac-item';
@@ -635,14 +613,13 @@ function selectTarget(name) {
   searchInput.value = name;
   acEl.classList.add('hidden');
   nodeCounter = 0;
-  const root = buildNode(name, [], true);
+  const root = buildNode(name, []);
   document.getElementById('empty').style.display = 'none';
   renderTree(root);
 }
 
 searchInput.addEventListener('input', () => {
-  const list = getSuggestions(searchInput.value);
-  renderAC(list);
+  renderAC(getSuggestions(searchInput.value));
 });
 
 searchInput.addEventListener('keydown', (ev) => {
@@ -694,14 +671,11 @@ try {
 document.getElementById('reset-view').addEventListener('click', resetView);
 
 // ============================================================
-// 9. BOOT — si l'URL contient ?e=Nom, on l'ouvre directement
+// 9. BOOT
 // ============================================================
 window.addEventListener('DOMContentLoaded', () => {
-  const params = new URLSearchParams(location.search);
-  const target = params.get('e');
-  if (target && ELEMENTS[target]) {
-    selectTarget(target);
-  }
+  const target = new URLSearchParams(location.search).get('e');
+  if (target && ELEMENTS[target]) selectTarget(target);
 });
 </script>
 </body>
