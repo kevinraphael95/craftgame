@@ -655,38 +655,68 @@ const QP_SYMBOLS = ["ψ","φ","Ω","∇","∂","ħ","∞","⊗","⊕","Λ","γ",
 function initQuantumBg() {
   const bg = document.getElementById("quantum-bg");
   if (!bg) return;
+
+  // Respecte "réduire les animations" : on ne lance rien
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+
+  const mobile = window.innerWidth <= 680;
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
   bg.appendChild(canvas);
   const ctx = canvas.getContext("2d");
-  let W, H, t = 0;
-  const COLS = 16, ROWS = 13, AMP = 9, FREQ = 0.14, SPEED = 0.012;
+
+  const COLS = mobile ? 10 : 16, ROWS = mobile ? 8 : 13;
+  const AMP = 9, FREQ = 0.14, SPEED = 0.012;
+  const FRAME_MS = 1000 / 30;           // 30 fps max
+  let W, H, t = 0, last = 0, running = true;
+
+  // Thème mis en cache (plus d'appel dans la boucle)
+  let dark = document.body.classList.contains("dark");
+  new MutationObserver(() => { dark = document.body.classList.contains("dark"); })
+    .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+  // Resize avec debounce
   function resize() { W = canvas.width = bg.offsetWidth; H = canvas.height = bg.offsetHeight; }
+  let rt;
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
   resize();
-  window.addEventListener("resize", resize);
-  const isDark = () => document.body.classList.contains("dark");
-  function draw() {
+
+  function draw(now) {
+    if (!running) return;
+    requestAnimationFrame(draw);
+    if (now - last < FRAME_MS) return;   // limite les fps
+    last = now;
+
     ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = dark ? "rgba(99,120,248,.55)" : "rgba(80,60,200,.35)";
+    const size = dark ? 2.8 : 2.2;
     const cw = W / COLS, ch = H / ROWS;
+
+    ctx.beginPath();                      // UN seul chemin pour tous les points
     for (let r = 0; r <= ROWS; r++) {
       for (let c = 0; c <= COLS; c++) {
         const wave = Math.sin(c * FREQ + r * FREQ * 0.7 + t) * AMP
                    + Math.sin(c * FREQ * 0.4 - r * FREQ * 1.3 + t * 0.7) * AMP * 0.6
                    + Math.sin(c * FREQ * 1.1 + r * FREQ * 0.3 - t * 1.2) * AMP * 0.3;
-        let px = c * cw + wave, py = r * ch + wave * 0.55;
-        const alpha = isDark() ? 0.55 : 0.35;
-        ctx.fillStyle = isDark() ? `rgba(99,120,248,${alpha})` : `rgba(80,60,200,${alpha})`;
-        ctx.beginPath();
-        ctx.arc(px, py, isDark() ? 1.4 : 1.1, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.rect(c * cw + wave, r * ch + wave * 0.55, size, size);
       }
     }
-    t += SPEED;
-    requestAnimationFrame(draw);
+    ctx.fill();                           // UN seul fill
+    t += SPEED * 2;                       // compense le passage à 30 fps
   }
-  draw();
+  requestAnimationFrame(draw);
+
+  // Pause totale quand l'onglet est caché
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) running = false;
+    else if (!running) { running = true; requestAnimationFrame(draw); }
+  });
+
+  // Symboles flottants : moins fréquents, et plafonnés
+  const MAX_SYM = mobile ? 6 : 14;
   setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden || bg.querySelectorAll(".qfluc").length >= MAX_SYM) return;
     const sym = document.createElement("span");
     sym.className = "qfluc";
     sym.textContent = QP_SYMBOLS[Math.floor(Math.random() * QP_SYMBOLS.length)];
@@ -696,7 +726,7 @@ function initQuantumBg() {
     sym.style.animationDuration = (.8 + Math.random() * 1.4) + "s";
     bg.appendChild(sym);
     setTimeout(() => sym.remove(), 2500);
-  }, 120);
+  }, mobile ? 400 : 200);
 }
 
 // ============================================================
