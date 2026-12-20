@@ -1,5 +1,5 @@
 // ============================================================
-// DATA v2 - CRAFT GAME  (réaliste, par paliers)
+// DATA - CRAFT GAME
 // ============================================================
 // Palier 0  Énergie : photon, gluon + conditions (Chaleur, Froid, Temps)
 // Palier 1  Création de paires : e⁻e⁺, μ⁻μ⁺, plasma quarks-gluons, quarks,
